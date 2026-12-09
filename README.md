@@ -44,7 +44,7 @@ Most round timers either interrupt your training with ads or lock basic features
 - **iPhone:** open the link in Safari, tap **Share → Add to Home Screen**.
 - **Android:** open the link in Chrome and tap **Install** in the banner (or **⋮ → Add to Home screen**).
 
-On iPhone (iOS 16.4+) the signals play even in Silent mode, like an alarm, at your phone's media volume and the in-app volume setting. On older iOS, Silent mode mutes them: flip the side switch off. A web app can't lower other apps' music, so if you train with music, keep the music a bit below full volume.
+On iPhone, Silent mode also mutes web audio. Flip the side switch off to hear the signals. They play over your music without stopping it, at your phone's media volume and the in-app volume setting. A web app can't lower other apps' music, so if you train with music, keep the music a bit below full volume.
 
 ## Updating
 

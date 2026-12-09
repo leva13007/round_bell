@@ -24,16 +24,11 @@ const VIBRATION: Record<Sound, number[]> = {
 const SAMPLES: Sample[] = ['bell', 'beep', 'longbeep']
 
 /**
- * iOS audio session category. 'playback' plays even with the Silent switch on, like an alarm, which
- * is what a gym timer needs. It may pause or duck music from other apps; if that proves annoying,
- * 'transient' mixes better but is muted by the Silent switch. Safari 16.4+; older iOS ignores it.
+ * iOS audio session category. 'transient' plays short sounds over other apps' music without
+ * stopping it, but the Silent switch mutes it. 'playback' would play through Silent mode, but it
+ * pauses the user's music (tried in 0.3.1), and WebKit offers no category that does both.
  */
-const IOS_AUDIO_SESSION: AudioSessionType = 'playback'
-
-/** Whether the browser lets us pick the audio session, i.e. play through the Silent switch. */
-export function canBypassSilentMode(): boolean {
-  return typeof navigator !== 'undefined' && 'audioSession' in navigator
-}
+const IOS_AUDIO_SESSION: AudioSessionType = 'transient'
 
 type AudioContextCtor = typeof AudioContext
 
