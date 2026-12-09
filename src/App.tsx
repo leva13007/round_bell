@@ -6,7 +6,7 @@ import { TimerScreen } from './components/TimerScreen'
 import { isIOS, useInstallHint } from './hooks/useInstallHint'
 import { useTimer } from './hooks/useTimer'
 import { useWakeLock } from './hooks/useWakeLock'
-import { Beeper, VOLUME } from './lib/audio'
+import { Beeper, VOLUME, canBypassSilentMode } from './lib/audio'
 import {
   DEFAULT_CONFIG,
   generateSlots,
@@ -34,7 +34,10 @@ export default function App() {
   const [toast, setToast] = useState<UndoToast | null>(null)
   const [muted, setMuted] = useState(false)
   const [volume, setVolume] = useState(loadVolume)
-  const [silentHint, setSilentHint] = useState(() => isIOS() && !getFlag(SILENT_HINT_FLAG))
+  const [silentHint, setSilentHint] = useState(
+    // Only older iOS, where the audio session can't be set, still mutes the signals in Silent mode.
+    () => isIOS() && !canBypassSilentMode() && !getFlag(SILENT_HINT_FLAG),
+  )
   const install = useInstallHint()
   const beeperRef = useRef<Beeper | null>(null)
   const toastTimer = useRef<number | undefined>(undefined)

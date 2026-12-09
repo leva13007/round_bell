@@ -24,12 +24,21 @@ const VIBRATION: Record<Sound, number[]> = {
 const SAMPLES: Sample[] = ['bell', 'beep', 'longbeep']
 
 /**
- * iOS audio session category. 'transient' is meant for short sounds over other audio and may duck
- * music while a signal plays; 'playback' ignores the silent switch. Needs testing on a real iPhone.
+ * iOS audio session category. 'playback' plays even with the Silent switch on, like an alarm, which
+ * is what a gym timer needs. It may pause or duck music from other apps; if that proves annoying,
+ * 'transient' mixes better but is muted by the Silent switch. Safari 16.4+; older iOS ignores it.
  */
-const IOS_AUDIO_SESSION: AudioSessionType = 'transient'
+const IOS_AUDIO_SESSION: AudioSessionType = 'playback'
+
+/** Whether the browser lets us pick the audio session, i.e. play through the Silent switch. */
+export function canBypassSilentMode(): boolean {
+  return typeof navigator !== 'undefined' && 'audioSession' in navigator
+}
 
 type AudioContextCtor = typeof AudioContext
+
+/** How long after a resume the context's clock must have moved to count as alive. */
+const HEALTH_CHECK_MS = 1000
 
 interface Scheduled {
   src: AudioBufferSourceNode
@@ -40,9 +49,12 @@ interface Scheduled {
 /** Master volume steps, 0.1–1. 0 would duplicate mute. */
 export const VOLUME = { min: 0.1, max: 1, step: 0.1, default: 1 } as const
 
-/** Slider position → gain. Squared so each step sounds like an even change in loudness. */
+/** Loudness span of the volume control: 100% = full, 10% = 27 dB quieter (still clearly audible). */
+const VOLUME_RANGE_DB = 30
+
+/** Volume step → gain, on a decibel scale so each step sounds like an even change in loudness. */
 export function volumeGain(volume: number): number {
-  return volume * volume
+  return 10 ** (((volume - 1) * VOLUME_RANGE_DB) / 20)
 }
 
 /**
@@ -50,9 +62,9 @@ export function volumeGain(volume: number): number {
  * AudioContext clock from a wall-clock plan, so they don't depend on the JS timer firing on time.
  * The plan is re-applied whenever the context resumes, because a suspended context's clock stops.
  *
- * After the phone locks, iOS leaves the context `interrupted` (not `suspended`) and sometimes
- * reports `running` while staying silent. So once the page has been hidden, the next tap anywhere
- * replaces the context with a fresh one, decoded from the cached sample bytes.
+ * After the phone locks, iOS leaves the context `interrupted` (not `suspended`) or `running` with a
+ * frozen clock. Every unlock/return resumes it and checks that the clock moves; a dead context is
+ * replaced on the next tap with a fresh one, decoded from the cached sample bytes.
  */
 export class Beeper {
   private ctx: AudioContext | null = null
@@ -64,8 +76,9 @@ export class Beeper {
   private scheduled: Scheduled[] = []
   private _muted = false
   private _volume: number = VOLUME.default
-  /** The page was hidden since the context was made: it may be dead, replace it on the next tap. */
-  private stale = false
+  /** The health check found the context dead: replace it on the next tap. */
+  private broken = false
+  private checkTimer: number | undefined
   private listening = false
 
   get muted(): boolean {
@@ -90,12 +103,26 @@ export class Beeper {
   unlock(): void {
     if (navigator.audioSession) navigator.audioSession.type = IOS_AUDIO_SESSION
     this.listen()
-    const ctx = this.ctx
-    if (ctx && (this.stale || ctx.state === 'closed' || (ctx.state as string) === 'interrupted')) {
-      this.discard(ctx)
-    }
+    // Only a context found dead is replaced, and only here, inside a tap: iOS won't start a new
+    // one without a gesture. The old one is dropped, not closed: closing it can tear down the
+    // page's audio session on iOS.
+    if (this.ctx && (this.broken || this.ctx.state === 'closed')) this.drop()
     if (!this.ctx) this.create()
-    if (this.ctx?.state === 'suspended') void this.ctx.resume()
+    this.wake()
+  }
+
+  /** Resumes a suspended or interrupted context, then checks that its clock really runs. */
+  private wake(): void {
+    const ctx = this.ctx
+    if (!ctx) return
+    if (ctx.state !== 'running') void ctx.resume().catch(() => {})
+    const t0 = ctx.currentTime
+    window.clearTimeout(this.checkTimer)
+    this.checkTimer = window.setTimeout(() => {
+      if (ctx !== this.ctx || document.visibilityState !== 'visible') return
+      // iOS after a lock: stuck `interrupted`, or `running` with a frozen clock and no output.
+      if (ctx.state !== 'running' || ctx.currentTime === t0) this.broken = true
+    }, HEALTH_CHECK_MS)
   }
 
   private create(): void {
@@ -111,34 +138,36 @@ export class Beeper {
     })
     this.ctx = ctx
     this.master = master
-    this.stale = false
+    this.broken = false
     this.buffers = {}
     this.loading = this.load(ctx)
   }
 
-  private discard(ctx: AudioContext): void {
+  private drop(): void {
+    try {
+      for (const s of this.scheduled) s.src.stop()
+      this.master?.disconnect()
+    } catch {
+      // A dead context may refuse; it's being dropped anyway.
+    }
+    this.scheduled = []
     this.ctx = null
     this.master = null
-    this.scheduled = []
-    void ctx.close().catch(() => {})
   }
 
   private listen(): void {
     if (this.listening) return
     this.listening = true
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') {
-        this.stale = true
-        return
-      }
-      // Without a tap this only helps where resume() needs no gesture (Android, desktop).
-      const ctx = this.ctx
-      if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {})
+      if (document.visibilityState !== 'visible' || !this.ctx) return
+      // Without a tap resume() only works on Android and desktop; on iOS the check marks the
+      // context broken so the next tap replaces it.
+      this.wake()
       this.apply()
     })
-    // Any tap after coming back revives audio, not only Start / Resume.
+    // Any tap revives audio that isn't healthy, not only Start / Resume.
     const revive = () => {
-      if (this.ctx && (this.stale || this.ctx.state !== 'running')) this.unlock()
+      if (this.ctx && (this.broken || this.ctx.state !== 'running')) this.unlock()
     }
     document.addEventListener('touchend', revive, { capture: true, passive: true })
     document.addEventListener('click', revive, { capture: true })
