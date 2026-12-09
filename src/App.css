@@ -219,6 +219,9 @@
 .settings {
   margin-top: 4px;
 }
+.settings + .settings {
+  margin-top: 12px;
+}
 .stepper {
   display: flex;
   align-items: center;

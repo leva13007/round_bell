@@ -1,8 +1,10 @@
 import { clamp } from './time'
+import { VOLUME } from './audio'
 import { DEFAULT_CONFIG, LIMITS, pruneOverrides, type Config, type Overrides } from './slots'
 
 const WORKOUT_KEY = 'roundbell:workout:v1'
 const FLAG_PREFIX = 'roundbell:flag:'
+const VOLUME_KEY = 'roundbell:volume'
 
 export interface Workout {
   config: Config
@@ -24,6 +26,7 @@ export function parseWorkout(raw: string | null): Workout | null {
       rounds: snap(c.rounds, LIMITS.rounds, DEFAULT_CONFIG.rounds),
       work: snap(c.work, LIMITS.work, DEFAULT_CONFIG.work),
       rest: snap(c.rest, LIMITS.rest, DEFAULT_CONFIG.rest),
+      ready: snap(c.ready, LIMITS.ready, DEFAULT_CONFIG.ready),
     }
     const overrides: Overrides = {}
     for (const [id, value] of Object.entries(data.overrides ?? {})) {
@@ -63,6 +66,29 @@ export function getFlag(name: string): boolean {
 export function setFlag(name: string): void {
   try {
     localStorage.setItem(FLAG_PREFIX + name, '1')
+  } catch {
+    // ignore
+  }
+}
+
+/** Stored volume → a valid step between VOLUME.min and VOLUME.max, or the default. */
+export function parseVolume(raw: string | null): number {
+  const v = raw === null ? NaN : Number(raw)
+  if (!Number.isFinite(v)) return VOLUME.default
+  return clamp(Math.round(v * 10) / 10, VOLUME.min, VOLUME.max)
+}
+
+export function loadVolume(): number {
+  try {
+    return parseVolume(localStorage.getItem(VOLUME_KEY))
+  } catch {
+    return VOLUME.default
+  }
+}
+
+export function saveVolume(volume: number): void {
+  try {
+    localStorage.setItem(VOLUME_KEY, String(volume))
   } catch {
     // ignore
   }

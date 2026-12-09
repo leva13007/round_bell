@@ -6,7 +6,12 @@ export interface Config {
   work: number
   /** Default rest length, seconds. 0 = rounds back to back. */
   rest: number
+  /** Get-ready lead-in before round 1, seconds. 0 = start straight away. */
+  ready: number
 }
+
+/** The part of the config that shapes the slot list. */
+export type SlotConfig = Pick<Config, 'rounds' | 'work' | 'rest'>
 
 /** Per-slot durations that differ from the config, keyed by slot id. */
 export type Overrides = Record<string, number>
@@ -23,18 +28,19 @@ export interface Slot {
 
 export const LIMITS = {
   rounds: { min: 1, max: 30, step: 1 },
-  work: { min: 15, max: 1200, step: 15 },
-  rest: { min: 0, max: 300, step: 15 },
+  work: { min: 15, max: 1200, step: 5 },
+  rest: { min: 0, max: 300, step: 5 },
+  ready: { min: 0, max: 120, step: 5 },
 } as const
 
-export const DEFAULT_CONFIG: Config = { rounds: 3, work: 180, rest: 60 }
+export const DEFAULT_CONFIG: Config = { rounds: 3, work: 180, rest: 60, ready: 10 }
 
 export const QUICK_DURATIONS: Record<SlotType, number[]> = {
   work: [60, 120, 180, 240, 300],
   rest: [15, 30, 60, 90, 120],
 }
 
-export function generateSlots(config: Config, overrides: Overrides): Slot[] {
+export function generateSlots(config: SlotConfig, overrides: Overrides): Slot[] {
   const slots: Slot[] = []
   for (let round = 1; round <= config.rounds; round++) {
     slots.push(makeSlot(`w${round}`, 'work', round, config.work, overrides))
@@ -55,7 +61,7 @@ export function totalSeconds(slots: Slot[]): number {
 }
 
 /** Drops overrides for slots that no longer exist or that now equal the default. */
-export function pruneOverrides(config: Config, overrides: Overrides): Overrides {
+export function pruneOverrides(config: SlotConfig, overrides: Overrides): Overrides {
   const next: Overrides = {}
   for (const slot of generateSlots(config, overrides)) {
     if (slot.edited) next[slot.id] = slot.duration
@@ -75,6 +81,7 @@ export function isDefaultWorkout(config: Config, overrides: Overrides): boolean 
     config.rounds === DEFAULT_CONFIG.rounds &&
     config.work === DEFAULT_CONFIG.work &&
     config.rest === DEFAULT_CONFIG.rest &&
+    config.ready === DEFAULT_CONFIG.ready &&
     Object.keys(overrides).length === 0
   )
 }

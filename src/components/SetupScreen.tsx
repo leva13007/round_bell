@@ -1,3 +1,4 @@
+import { VOLUME } from '../lib/audio'
 import { LIMITS, type Config, type Slot } from '../lib/slots'
 import { clamp, formatClock } from '../lib/time'
 import { BellIcon, CheckIcon, ChevronIcon, CloseIcon, PlayIcon, ResetIcon, ShareIcon, SoundIcon } from './Icons'
@@ -21,6 +22,8 @@ interface Props {
   onResetAll: () => void
   onResetEdits: () => void
   onTestSound: () => void
+  volume: number
+  onVolumeChange: (delta: number) => void
   onInstall: () => void
   onDismissInstall: () => void
   onStart: () => void
@@ -111,6 +114,31 @@ export function SetupScreen(p: Props) {
             increaseLabel="Longer rest"
             onDecrease={() => set('rest', -LIMITS.rest.step)}
             onIncrease={() => set('rest', LIMITS.rest.step)}
+          />
+          <Stepper
+            label="Get ready"
+            hint={config.ready === 0 ? 'Starts straight away' : 'Before round 1'}
+            value={formatClock(config.ready)}
+            canDecrease={config.ready > LIMITS.ready.min}
+            canIncrease={config.ready < LIMITS.ready.max}
+            decreaseLabel="Shorter get ready"
+            increaseLabel="Longer get ready"
+            onDecrease={() => set('ready', -LIMITS.ready.step)}
+            onIncrease={() => set('ready', LIMITS.ready.step)}
+          />
+        </section>
+
+        <section className="card settings" aria-label="Sound settings">
+          <Stepper
+            label="Volume"
+            hint="Plays the bell to check"
+            value={`${Math.round(p.volume * 100)}%`}
+            canDecrease={p.volume > VOLUME.min}
+            canIncrease={p.volume < VOLUME.max}
+            decreaseLabel="Quieter"
+            increaseLabel="Louder"
+            onDecrease={() => p.onVolumeChange(-VOLUME.step)}
+            onIncrease={() => p.onVolumeChange(VOLUME.step)}
           />
         </section>
 

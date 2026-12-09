@@ -28,7 +28,7 @@ Most round timers either interrupt your training with ads or lock basic features
 - **Readable from across the room.** Huge digits and a full-screen color per stage: green for work, red for rest, amber for the last 10 seconds, and a flash on each of the last 3.
 - **Loud signals in your headphones.** Bright, high-pitched sounds that cut through music: round start, rest, a 10-second warning, a 3-2-1 countdown beep and the end. Android phones vibrate too.
 - **Screen stays on** for the whole workout, so the timer keeps running and the signals keep coming.
-- **Made for gloves.** Large buttons, a 10-second get-ready countdown, and Stop works only when held, so a stray tap can't end your workout.
+- **Made for gloves.** Large buttons, an adjustable get-ready countdown (10 s by default, up to 2 min to get your gloves on), and Stop works only when held, so a stray tap can't end your workout.
 - **Whole workout at a glance.** A timeline shows every round and rest, with the current one highlighted, plus time elapsed and time left.
 - **Remembers your last workout.** Reset to defaults any time, with Undo.
 - **Works offline** as an installable web app. No account, no tracking, no ads.

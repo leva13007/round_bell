@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseWorkout } from './storage'
+import { parseVolume, parseWorkout } from './storage'
 import { formatClock, displaySeconds } from './time'
 
 describe('parseWorkout', () => {
@@ -9,15 +9,33 @@ describe('parseWorkout', () => {
   })
 
   it('clamps and snaps values into the allowed ranges', () => {
-    const w = parseWorkout(JSON.stringify({ config: { rounds: 99, work: 7, rest: 62 }, overrides: {} }))
-    expect(w?.config).toEqual({ rounds: 30, work: 15, rest: 60 })
+    const w = parseWorkout(JSON.stringify({ config: { rounds: 99, work: 7, rest: 62, ready: 33 }, overrides: {} }))
+    expect(w?.config).toEqual({ rounds: 30, work: 15, rest: 60, ready: 35 })
+  })
+
+  it('keeps a get-ready of 0 and caps long ones', () => {
+    expect(parseWorkout(JSON.stringify({ config: { ready: 0 } }))?.config.ready).toBe(0)
+    expect(parseWorkout(JSON.stringify({ config: { ready: 999 } }))?.config.ready).toBe(120)
   })
 
   it('falls back to defaults for invalid fields and drops junk overrides', () => {
     const w = parseWorkout(
       JSON.stringify({ config: { rounds: 'x' }, overrides: { w1: 120, hack: 5, r1: 'no', w9: 60 } }),
     )
-    expect(w).toEqual({ config: { rounds: 3, work: 180, rest: 60 }, overrides: { w1: 120 } })
+    expect(w).toEqual({ config: { rounds: 3, work: 180, rest: 60, ready: 10 }, overrides: { w1: 120 } })
+  })
+})
+
+describe('parseVolume', () => {
+  it('defaults to full volume for missing or junk values', () => {
+    expect(parseVolume(null)).toBe(1)
+    expect(parseVolume('loud')).toBe(1)
+  })
+
+  it('snaps to tenths and keeps it audible', () => {
+    expect(parseVolume('0.44')).toBe(0.4)
+    expect(parseVolume('0')).toBe(0.1)
+    expect(parseVolume('3')).toBe(1)
   })
 })
 

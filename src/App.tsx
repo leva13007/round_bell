@@ -6,7 +6,7 @@ import { TimerScreen } from './components/TimerScreen'
 import { isIOS, useInstallHint } from './hooks/useInstallHint'
 import { useTimer } from './hooks/useTimer'
 import { useWakeLock } from './hooks/useWakeLock'
-import { Beeper } from './lib/audio'
+import { Beeper, VOLUME } from './lib/audio'
 import {
   DEFAULT_CONFIG,
   generateSlots,
@@ -17,12 +17,14 @@ import {
   type Config,
   type Slot,
 } from './lib/slots'
-import { getFlag, loadWorkout, saveWorkout, setFlag, type Workout } from './lib/storage'
+import { getFlag, loadVolume, loadWorkout, saveVolume, saveWorkout, setFlag, type Workout } from './lib/storage'
 import { buildSequence, runAnchor, soundPlan, type TimerEvent } from './lib/timer'
-import { formatClock } from './lib/time'
+import { clamp, formatClock } from './lib/time'
 
 const UNDO_MS = 5000
 const SILENT_HINT_FLAG = 'silent-hint-dismissed'
+/** Preview beep plays once the volume stops changing, so holding + doesn't machine-gun. */
+const VOLUME_PREVIEW_MS = 300
 
 export default function App() {
   const [workout, setWorkout] = useState<Workout>(() => loadWorkout() ?? { config: DEFAULT_CONFIG, overrides: {} })
@@ -31,16 +33,31 @@ export default function App() {
   const [editing, setEditing] = useState<Slot | null>(null)
   const [toast, setToast] = useState<UndoToast | null>(null)
   const [muted, setMuted] = useState(false)
+  const [volume, setVolume] = useState(loadVolume)
   const [silentHint, setSilentHint] = useState(() => isIOS() && !getFlag(SILENT_HINT_FLAG))
   const install = useInstallHint()
   const beeperRef = useRef<Beeper | null>(null)
   const toastTimer = useRef<number | undefined>(undefined)
+  const previewTimer = useRef<number | undefined>(undefined)
 
-  const beeper = () => (beeperRef.current ??= new Beeper())
+  const beeper = () => {
+    if (!beeperRef.current) {
+      beeperRef.current = new Beeper()
+      beeperRef.current.volume = volume
+    }
+    return beeperRef.current
+  }
   const closeSheet = useCallback(() => setEditing(null), [])
 
   useEffect(() => saveWorkout(workout), [workout])
-  useEffect(() => () => window.clearTimeout(toastTimer.current), [])
+  useEffect(() => saveVolume(volume), [volume])
+  useEffect(
+    () => () => {
+      window.clearTimeout(toastTimer.current)
+      window.clearTimeout(previewTimer.current)
+    },
+    [],
+  )
 
   // Sounds are scheduled ahead (see the effect below); timer events only drive vibration.
   const onTimerEvent = useCallback((e: TimerEvent) => {
@@ -104,7 +121,7 @@ export default function App() {
     b.unlock() // inside the tap: unlocks Web Audio on iOS/Chrome
     b.muted = muted
     setToast(null)
-    timer.start(buildSequence(slots))
+    timer.start(buildSequence(slots, config.ready))
   }
 
   const toggleMute = () => {
@@ -117,6 +134,16 @@ export default function App() {
     const b = beeper()
     b.unlock()
     b.play('round')
+  }
+
+  const changeVolume = (delta: number) => {
+    const next = clamp(Math.round((volume + delta) * 10) / 10, VOLUME.min, VOLUME.max)
+    setVolume(next)
+    const b = beeper()
+    b.unlock()
+    b.volume = next
+    window.clearTimeout(previewTimer.current)
+    previewTimer.current = window.setTimeout(() => b.play('round'), VOLUME_PREVIEW_MS)
   }
 
   const { state, view } = timer
@@ -173,6 +200,8 @@ export default function App() {
         onResetAll={resetAll}
         onResetEdits={resetEdits}
         onTestSound={testSound}
+        volume={volume}
+        onVolumeChange={changeVolume}
         onInstall={() => void install.install()}
         onDismissInstall={install.dismiss}
         onStart={startWorkout}
