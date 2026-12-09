@@ -18,7 +18,7 @@ npx vitest run src/path/file.test.ts   # single test file
 npx vitest run -t "name"               # tests matching a name
 ```
 
-**Versioning:** `package.json` `version` is the single source. Vite injects it as `__APP_VERSION__` (declared in `src/globals.d.ts`), and it's shown at the bottom of the Setup screen so users can confirm an update arrived. For a release: bump it with `npm pkg set version=X.Y.Z`, commit, then tag `vX.Y.Z`.
+**Versioning:** `package.json` `version` is the single source. Vite injects it as `__APP_VERSION__` (declared in `src/globals.d.ts`), and it's shown at the bottom of the Setup screen so users can confirm an update arrived. For a release: bump it with `npm pkg set version=X.Y.Z`, move the `[Unreleased]` notes in `CHANGELOG.md` under a new `[X.Y.Z] - date` heading (and add its compare link at the bottom), commit, then tag `vX.Y.Z`. Write changelog entries for app users, not developers: what they'll notice, not how it's implemented. The owner turns them into posts.
 
 CI (`.github/workflows/deploy.yml`) runs lint → test → build on every push to `main` and deploys `dist/` to GitHub Pages. The repo's Pages source must be set to "GitHub Actions".
 

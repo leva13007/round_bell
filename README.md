@@ -55,6 +55,8 @@ RoundBell updates itself. There's nothing to download from a store.
 
 If you still see the old version, repeat step 2 once more. In the browser, use the reload button instead.
 
+What changed in each version: [CHANGELOG.md](CHANGELOG.md).
+
 Re-add the app only if an update says so (for example, after a change to the app icon or how it fills the screen). Delete RoundBell from your Home Screen, then add it again as described above. On iPhone this also resets your saved workout to the defaults.
 
 ## Development
